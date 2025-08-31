@@ -1,0 +1,489 @@
+  <!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>App Store Public Reviews — Multi-region Viewer</title>
+<style>
+:root{--bg:#0f1720;--card:#0c1117;--muted:#9fb0c7;--text:#e6eef8;--accent:#4da3ff;}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial;color:var(--text);background:linear-gradient(180deg,#071019,#08121a);padding:18px}
+.header{max-width:1100px;margin:0 auto 18px;display:flex;align-items:center;gap:14px}
+h1{margin:0;font-size:20px}
+.container{max-width:1100px;margin:0 auto}
+.card{background:var(--card);border-radius:12px;padding:14px;border:1px solid rgba(255,255,255,0.03);margin-bottom:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.label{font-size:12px;color:var(--muted);margin-bottom:6px}
+.input,select,button{padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:var(--text)}
+select,input[type=date]{min-width:120px}
+button.primary{background:linear-gradient(180deg,var(--accent),#1f63d6);border:none;color:white;cursor:pointer}
+.small{font-size:13px;padding:6px 8px}
+.badge{background:#06202b;padding:4px 8px;border-radius:999px;font-size:12px;color:var(--muted)}
+.appslist{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.appchip{padding:8px 12px;background:#071722;border-radius:10px;border:1px solid rgba(255,255,255,0.03);display:inline-flex;gap:8px;align-items:center;cursor:pointer;transition:all 0.2s ease;user-select:none}
+.appchip:hover{background:#0a1d2a;border-color:rgba(255,255,255,0.08)}
+.appchip.selected{background:linear-gradient(135deg,var(--accent),#1f63d6);border-color:var(--accent)}
+.appchip.manual{background:#1a0f3d;border-color:#4c2899}
+.appchip.manual.selected{background:linear-gradient(135deg,#6f4fc4,#4c2899)}
+.appchip .remove-btn{margin-left:6px;color:#ff6b6b;cursor:pointer;font-weight:bold;display:none}
+.appchip.manual .remove-btn{display:inline}
+.table{width:100%;border-collapse:collapse;margin-top:10px}
+.table thead th{position:sticky;top:80px;background:var(--card);text-align:left;padding:8px;border-bottom:1px solid rgba(255,255,255,0.03);font-size:13px;color:var(--muted)}
+.table td{padding:10px;border-bottom:1px solid rgba(255,255,255,0.03);vertical-align:top;font-size:13px}
+.appicon{width:34px;height:34px;border-radius:8px;object-fit:cover;border:1px solid rgba(255,255,255,0.04)}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,0.08);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.footer{color:var(--muted);font-size:12px;margin-top:8px}
+.note{color:#ffd36b;font-size:13px}
+.empty{color:var(--muted);padding:16px;text-align:center}
+@media(max-width:720px){.header{flex-direction:column;align-items:flex-start}}
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>App Store — All App Reviews (UI)</h1>
+    <div class="badge">Public RSS (iTunes) multi-region fetch</div>
+  </div>
+
+  <div class="container">
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div style="font-weight:600">Scan Settings</div>
+      </div>
+      
+      <div class="row">
+        <div style="min-width:220px">
+          <div class="label">Regions (country codes)</div>
+          <input id="regions" class="input" placeholder="e.g: us,tr,de,gb" value="us,tr">
+          <div class="label" style="margin-top:8px">Max pages per region</div>
+          <input id="maxPages" class="input" type="number" min="1" max="10" value="3">
+        </div>
+
+        <div style="min-width:220px">
+          <div class="label">Filters</div>
+          <div style="display:flex;gap:8px">
+            <select id="minRating" class="input small">
+              <option value="0">All</option>
+              <option value="5">5+</option>
+              <option value="4">4+</option>
+              <option value="3">3+</option>
+            </select>
+            <input id="q" class="input" placeholder="Search (title, review, user)">
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input id="dateFrom" type="date" class="input">
+            <input id="dateTo" type="date" class="input">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div style="font-weight:600">Apps to Scan</div>
+        <div class="badge" id="selectedCount">5 apps selected</div>
+      </div>
+      
+      <div class="label">Default Apps (click to select)</div>
+      <div class="appslist" id="appsList"></div>
+      
+      <div style="margin-top:16px">
+        <div class="label">Add Manual App ID</div>
+        <div style="display:flex;gap:8px;align-items:end">
+          <div style="flex:1">
+            <input id="manualAppId" class="input" placeholder="Apple Store App ID (e.g: 6740394614)">
+          </div>
+          <div style="flex:1">
+            <input id="manualAppName" class="input" placeholder="App Name (optional)">
+          </div>
+          <button id="btnAddManual" class="small">Add</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+
+      <div style="display:flex;gap:10px;align-items:center;margin-top:12px">
+        <div class="controls">
+          <button id="btnFetch" class="primary small">Fetch Reviews</button>
+          <button id="btnExport" class="small">Export CSV</button>
+        </div>
+        <div id="status" style="margin-left:8px;color:var(--muted);font-size:13px"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:600">Reviews</div>
+        <div style="color:var(--muted)" id="summary">0 reviews</div>
+      </div>
+
+      <div id="tableWrap" style="margin-top:10px">
+        <table class="table" id="reviewsTable">
+          <thead>
+            <tr>
+              <th style="width:220px">App</th>
+              <th style="width:80px">Rating</th>
+              <th>Title</th>
+              <th>Review</th>
+              <th style="width:130px">User</th>
+              <th style="width:90px">Region</th>
+              <th style="width:140px">Date</th>
+              <th style="width:90px">Version</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div id="empty" class="empty">No reviews yet. Click "Fetch Reviews" to start.</div>
+      </div>
+    </div>
+
+    <div class="footer card">
+      <div>Note: Apple's public RSS feeds are country-based. This page merges data from all selected regions and displays them together. In some cases, the browser may encounter <strong>CORS</strong> restrictions; if you see Network/CORS errors in the console, you'll need a small proxy on your server.</div>
+    </div>
+
+  </div>
+
+<script>
+/* --------------------
+  Basit UI-only client:
+ 
+  - fetches iTunes RSS JSON:
+    https://itunes.apple.com/{country}/rss/customerreviews/page={page}/id={APP_ID}/sortby=mostrecent/json 
+--------------------*/
+
+const apps = [
+  { id: '6740394614', name: 'Squaria', icon: 'https://is5-ssl.mzstatic.com/image/thumb/Purple116/v4/...', selected: true },
+  { id: '6746978686', name: 'Secure Vacation', icon: '', selected: true },
+  { id: '6746882912', name: 'Tap to Do Nothing', icon: '', selected: true },
+  { id: '6746971841', name: 'Melon Master', icon: '', selected: true },
+  { id: '6744767688', name: 'OtoYön', icon: '', selected: true },
+]; 
+const manualApps = []; // user-added apps
+const appsList = document.getElementById('appsList');
+const regionsEl = document.getElementById('regions');
+const maxPagesEl = document.getElementById('maxPages');
+const btnFetch = document.getElementById('btnFetch');
+const status = document.getElementById('status');
+const tbody = document.getElementById('tbody');
+const empty = document.getElementById('empty');
+const summary = document.getElementById('summary');
+const minRating = document.getElementById('minRating');
+const q = document.getElementById('q');
+const dateFrom = document.getElementById('dateFrom');
+const dateTo = document.getElementById('dateTo');
+const btnExport = document.getElementById('btnExport');
+const selectedCount = document.getElementById('selectedCount');
+const manualAppId = document.getElementById('manualAppId');
+const manualAppName = document.getElementById('manualAppName');
+const btnAddManual = document.getElementById('btnAddManual');
+
+let reviews = []; // merged reviews
+
+function renderAppsChips(){
+  appsList.innerHTML = '';
+  
+  // Render default apps
+  apps.forEach(a=>{
+    const el = document.createElement('div');
+    el.className = `appchip ${a.selected ? 'selected' : ''}`;
+    el.innerHTML = `
+      <div style="display:flex;flex-direction:column">
+        <strong style="font-size:13px">${a.name}</strong>
+        <span style="font-size:12px;color:var(--muted)">id: ${a.id}</span>
+      </div>
+    `;
+    el.addEventListener('click', ()=>{
+      a.selected = !a.selected;
+      renderAppsChips();
+      updateSelectedCount();
+    });
+    appsList.appendChild(el);
+  });
+  
+  // Render manual apps
+  manualApps.forEach(a=>{
+    const el = document.createElement('div');
+    el.className = `appchip manual ${a.selected ? 'selected' : ''}`;
+    el.innerHTML = `
+      <div style="display:flex;flex-direction:column">
+        <strong style="font-size:13px">${a.name}</strong>
+        <span style="font-size:12px;color:var(--muted)">id: ${a.id}</span>
+      </div>
+      <span class="remove-btn" title="Remove">×</span>
+    `;
+    el.addEventListener('click', (e)=>{
+      if(e.target.classList.contains('remove-btn')){
+        const index = manualApps.indexOf(a);
+        manualApps.splice(index, 1);
+        renderAppsChips();
+        updateSelectedCount();
+        return;
+      }
+      a.selected = !a.selected;
+      renderAppsChips();
+      updateSelectedCount();
+    });
+    appsList.appendChild(el);
+  });
+}
+
+function updateSelectedCount(){
+  const selectedApps = [...apps, ...manualApps].filter(a => a.selected);
+  selectedCount.textContent = `${selectedApps.length} apps selected`;
+}
+
+function getSelectedApps(){
+  return [...apps, ...manualApps].filter(a => a.selected);
+}
+
+function setStatus(txt, busy=false){
+  status.innerHTML = txt ? txt : '';
+  if(busy){
+    const s = document.createElement('span'); s.className='spinner'; s.style.marginLeft='8px';
+    status.appendChild(s);
+  }
+}
+
+function starText(n){
+  const num = Math.round(Number(n)||0);
+  return '★'.repeat(num) + '☆'.repeat(5-num);
+}
+
+function isoToLocal(iso){
+  try { return new Date(iso).toLocaleString(); } catch { return iso; }
+}
+
+function dedupeAndNormalize(rows){
+  // unique key: appId + reviewId OR title+body+date
+  const map = new Map();
+  rows.forEach(r=>{
+    const key = (r.appId||'') + '|' + (r.id || (r.title+'|'+r.body+'|'+r.date));
+    if(!map.has(key)) map.set(key, r);
+  });
+  return Array.from(map.values());
+}
+ 
+async function fetchFeed(appId, country, page){ 
+  const url = `https://itunes.apple.com/${country}/rss/customerreviews/page=${page}/id=${appId}/sortby=mostrecent/json`;
+  const resp = await fetch(url);
+  if(!resp.ok) throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
+  return resp.json();
+}
+
+async function collectReviewsForApp(app, regions, maxPages, onProgress){
+  const collected = [];
+  for(const country of regions){
+    for(let p=1;p<=maxPages;p++){
+      try{
+        onProgress && onProgress(`Fetching: ${app.name} - ${country} (page ${p})`);
+        const json = await fetchFeed(app.id, country, p); 
+        const entries = (json.feed && json.feed.entry) || [];
+        if(!entries.length) break; // no entries -> stop pages for this country
+        // Apple RSS: first entry may be app info (no author.label?) - reviews have "author"
+        for(const e of entries){
+          // detect if it's review: review entries have "im:rating" attribute
+          if(e['im:rating']){
+            collected.push({
+              appId: app.id,
+              appName: app.name,
+              appIcon: app.icon || '',
+              id: e.id?.label || (e.title?.label + '|' + e.updated?.label),
+              rating: Number(e['im:rating']?.label || 0),
+              title: e.title?.label || '',
+              body: e.content?.label || '',
+              user: e.author?.name?.label || '',
+              territory: country,
+              date: e.updated?.label || e['im:version']?.label || new Date().toISOString(),
+              version: e['im:version']?.label || '',
+            });
+          }
+        }
+        // If fewer than ~2 reviews returned, likely last page
+        if(entries.length < 2) break;
+      }catch(err){
+        // network or CORS or 404 for country
+        onProgress && onProgress(`Error: ${app.name} ${country} page ${p} -> ${err.message}`);
+        // break page loop for this country (avoid infinite loop)
+        break;
+      }
+    }
+  }
+  return collected;
+}
+
+async function fetchAll(){
+  // read UI
+  const regions = regionsEl.value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+  const maxPages = Math.max(1, Math.min(10, Number(maxPagesEl.value)||1));
+  const selectedApps = getSelectedApps();
+  
+  if(selectedApps.length === 0){
+    alert('Please select at least one app or add a manual ID.');
+    return;
+  }
+  
+  setStatus('Starting...', true);
+  tbody.innerHTML=''; empty.style.display='none'; summary.textContent='0 reviews';
+  reviews = [];
+
+  // iterate selected apps
+  for(const app of selectedApps){
+    try{
+      const appRows = await collectReviewsForApp(app, regions, maxPages, (m)=>{
+        setStatus(m, true);
+      });
+      reviews.push(...appRows);
+    }catch(e){
+      console.error('App fetch error', e);
+    }
+  }
+
+  // dedupe & sort
+  reviews = dedupeAndNormalize(reviews);
+  reviews.sort((a,b)=> new Date(b.date) - new Date(a.date));
+  setStatus(`Completed. ${reviews.length} reviews found. (${selectedApps.length} apps scanned)`, false);
+  renderTable();
+}
+
+function renderTable(){
+  const minR = Number(minRating.value||0);
+  const query = q.value.trim().toLowerCase();
+  const from = dateFrom.value ? new Date(dateFrom.value) : null;
+  const to = dateTo.value ? new Date(dateTo.value+'T23:59:59') : null;
+
+  const rows = reviews.filter(r=>{
+    if(minR && r.rating < minR) return false;
+    if(from && new Date(r.date) < from) return false;
+    if(to && new Date(r.date) > to) return false;
+    if(query){
+      const hay = (r.title + ' ' + r.body + ' ' + r.user + ' ' + r.appName).toLowerCase();
+      if(!hay.includes(query)) return false;
+    }
+    return true;
+  });
+
+  tbody.innerHTML = '';
+  if(rows.length === 0){
+    empty.style.display='block';
+  } else {
+    empty.style.display='none';
+    for(const r of rows){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>
+          <div style="display:flex;gap:10px;align-items:center">
+            <div style="font-size:13px">
+              <div style="font-weight:600">${escapeHtml(r.appName)}</div>
+              <div style="color:var(--muted);font-size:12px">id: ${r.appId}</div>
+            </div>
+          </div>
+        </td>
+        <td>${starText(r.rating)} <div style="color:var(--muted);font-size:12px">${r.rating}</div></td>
+        <td>${escapeHtml(r.title)}</td>
+        <td>${escapeHtml(r.body)}</td>
+        <td>${escapeHtml(r.user)}</td>
+        <td>${escapeHtml(r.territory)}</td>
+        <td>${escapeHtml(isoToLocal(r.date))}</td>
+        <td>${escapeHtml(r.version||'')}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+  summary.textContent = `${rows.length.toLocaleString()} showing (${reviews.length.toLocaleString()} total)`;
+}
+
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])); }
+
+btnAddManual.addEventListener('click', ()=>{
+  const id = manualAppId.value.trim();
+  const name = manualAppName.value.trim() || `App ${id}`;
+  
+  if(!id || !/^\d+$/.test(id)){
+    alert('Please enter a valid App ID (numbers only)');
+    return;
+  }
+  
+  // Check if already exists
+  if([...apps, ...manualApps].some(a => a.id === id)){
+    alert('This app is already in the list');
+    return;
+  }
+  
+  manualApps.push({
+    id: id,
+    name: name,
+    icon: '',
+    selected: true
+  });
+  
+  manualAppId.value = '';
+  manualAppName.value = '';
+  renderAppsChips();
+  updateSelectedCount();
+});
+
+// Allow Enter key to add manual app
+manualAppId.addEventListener('keypress', (e)=>{
+  if(e.key === 'Enter') btnAddManual.click();
+});
+manualAppName.addEventListener('keypress', (e)=>{
+  if(e.key === 'Enter') btnAddManual.click();
+});
+
+btnFetch.addEventListener('click', async ()=>{
+  btnFetch.disabled = true; btnExport.disabled = true;
+  try{ await fetchAll(); btnExport.disabled = reviews.length===0; }catch(e){ console.error(e); setStatus('General error: '+e.message); }
+  btnFetch.disabled = false;
+});
+
+[q, minRating, dateFrom, dateTo].forEach(el=> el.addEventListener('input', renderTable));
+
+btnExport.addEventListener('click', ()=>{
+  if(reviews.length===0) return alert('No content to export');
+  // export currently filtered rows
+  const minR = Number(minRating.value||0);
+  const query = q.value.trim().toLowerCase();
+  const from = dateFrom.value ? new Date(dateFrom.value) : null;
+  const to = dateTo.value ? new Date(dateTo.value+'T23:59:59') : null;
+  const rows = reviews.filter(r=>{
+    if(minR && r.rating < minR) return false;
+    if(from && new Date(r.date) < from) return false;
+    if(to && new Date(r.date) > to) return false;
+    if(query){
+      const hay = (r.title + ' ' + r.body + ' ' + r.user + ' ' + r.appName).toLowerCase();
+      if(!hay.includes(query)) return false;
+    }
+    return true;
+  });
+  const header = ['App','AppId','Rating','Title','Body','User','Territory','Date','Version'].join(',');
+  const lines = rows.map(r=>[
+    csvSafe(r.appName),
+    csvSafe(r.appId),
+    r.rating,
+    csvSafe(r.title),
+    csvSafe(r.body),
+    csvSafe(r.user),
+    csvSafe(r.territory),
+    new Date(r.date).toISOString(),
+    csvSafe(r.version)
+  ].join(','));
+  const csv = [header, ...lines].join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `appstore-reviews-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+function csvSafe(s){ return `"${String(s||'').replace(/"/g,'""')}"` }
+
+// initial render
+renderAppsChips();
+updateSelectedCount();
+</script>
+</body>
+</html>
